@@ -667,6 +667,7 @@ function renderResources() {
 }
 
 function renderResourceOverview() {
+  if (window.renderInkOverview) return window.renderInkOverview(resources);
   const totalItems = resources.reduce((sum, section) => sum + section.items.length, 0);
 
   return `
@@ -1343,6 +1344,7 @@ function ensureSearchSuggestBox() {
 }
 
 function hideSearchSuggestBox() {
+  document.querySelector("#searchDiscovery")?.classList.add("is-dismissed");
   const box = document.querySelector("#searchSuggestBox");
   if (!box) return;
   box.hidden = true;
@@ -1381,7 +1383,7 @@ function buildSearchDiscovery(query) {
   const tokens = panSearchTokens(query), escape = panSearchEscapeHtml;
   const matched = tokens.length ? panSearchData.items.filter(item => panSearchItemMatches(item, tokens)) : panSearchData.items;
   const verified = matched.filter(item => getSearchAvailability(item) === 2).length;
-  if (!tokens.length) return '<div class="search-idle"><div class="search-idle-terms"><span>试试</span>' + hotSearchTerms.slice(0,5).map(term=>'<button type="button" data-suggest="'+escape(term)+'">'+escape(term)+'</button>').join('') + '</div><div class="search-idle-meta"><span>'+matched.length.toLocaleString('zh-CN')+' 个网盘链接</span>'+'<span>链接持续巡检中</span>'+'</div></div>';
+  if (!tokens.length) return '<div class="search-idle"><div class="search-idle-terms"><span>热门</span><button type="button" data-exam-answer>国考答案</button>' + ['国考面试','申论','行测'].map(term=>'<button type="button" data-suggest="'+escape(term)+'">'+escape(term)+'</button>').join('') + '</div><div class="search-idle-meta"><span>'+matched.length.toLocaleString('zh-CN')+' 个网盘链接</span>'+'</div></div>';
   const categories = new Map();
   matched.forEach(item=>{const name=item.section||'';if(!name||/批量|后台|未分类|server|admin/i.test(name))return;categories.set(name,(categories.get(name)||0)+1);});
   const suggestions=getSearchSuggestionItems(query).slice(0,4);
@@ -1399,7 +1401,7 @@ function refreshSearchDiscovery() {
 
 function showSearchSuggestBox(input) {
   if (!input) return;
-  if (input.id === 'searchInput') { refreshSearchDiscovery(); hideSearchSuggestBox(); return; }
+  if (input.id === 'searchInput') { hideSearchSuggestBox(); refreshSearchDiscovery(); document.querySelector('#searchDiscovery')?.classList.remove('is-dismissed'); return; }
   const box = ensureSearchSuggestBox();
   const rect = input.getBoundingClientRect();
   box.style.left = Math.max(12, rect.left) + 'px';
@@ -1427,7 +1429,7 @@ function bindSearchSuggestBox() {
     input.addEventListener("focus", () => showSearchSuggestBox(input));
     input.addEventListener("blur", () => {
       window.clearTimeout(searchSuggestHideTimer);
-      searchSuggestHideTimer = window.setTimeout(() => { if (!document.activeElement?.closest('#searchSuggestBox')) hideSearchSuggestBox(); }, 160);
+      searchSuggestHideTimer = window.setTimeout(() => { if (!document.activeElement?.closest('#searchSuggestBox, #searchDiscovery')) hideSearchSuggestBox(); }, 160);
     });
   });
 
@@ -1454,7 +1456,7 @@ function bindSearchSuggestBox() {
     }
     const button = event.target.closest("[data-suggest]");
     if (!button) {
-      if (!event.target.closest("#searchSuggestBox") && !event.target.closest("#searchInput") && !event.target.closest("#welcomeSearchInput")) {
+      if (!event.target.closest("#searchSuggestBox, #searchDiscovery") && !event.target.closest("#searchInput") && !event.target.closest("#welcomeSearchInput")) {
         hideSearchSuggestBox();
       }
       return;
@@ -2112,7 +2114,7 @@ function renderSiteNotice(notice) {
   panel.classList.add("has-site-notice");
   panel.classList.toggle("notice-maintenance", tone === "maintenance");
   panel.classList.toggle("notice-recovered", tone === "recovered");
-  copy.innerHTML = `<span>${labels[tone]}</span><strong>${title}</strong><small class="site-notice-message" tabindex="0" role="region" aria-label="公告正文，可滚动阅读">${message}</small><span class="notice-reading-actions"><small class="notice-scroll-hint"></small><button type="button" class="notice-read-full">查看完整公告 ↗</button></span>${time ? `<time class="site-notice-time">${time} 发布</time>` : ""}`;
+  copy.innerHTML = `<span>${labels[tone]}</span><strong>${title}</strong><span class="notice-reading-actions"><button type="button" class="notice-read-full">查看完整公告 ↗</button></span>`;
 }
 
 // Delegation keeps the reader available after notice refreshes.
@@ -2131,7 +2133,7 @@ document.addEventListener("click", (event) => {
   const notice = window.__studyResourceSiteNotice || {};
   const title = panSearchEscapeHtml(notice.title || "网站公告");
   const body = panSearchEscapeHtml(notice.message || "").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
-  dialog.innerHTML = `<header><h2 id="siteNoticeDialogTitle">${title}</h2><form method="dialog"><button aria-label="关闭公告" autofocus>关闭 ✕</button></form></header><div class="notice-reader-body">${body}</div>`;
+  dialog.innerHTML = `<span aria-hidden="true" class="notice-frame-corner notice-frame-tr"></span><span aria-hidden="true" class="notice-frame-corner notice-frame-br"></span><span aria-hidden="true" class="notice-frame-corner notice-frame-bl"></span><header><h2 id="siteNoticeDialogTitle">${title}</h2><form method="dialog"><button aria-label="关闭公告" autofocus>关闭 ✕</button></form></header><div class="notice-reader-body">${body}</div>`;
   dialog.showModal();
 });
 
@@ -2212,29 +2214,25 @@ function renderStudyCompanion() {
   }).join('');
 }
 
-function makeDriftBottle(message, duration = 15) {
-  const node = document.createElement("span");
-  node.className = "drift-bottle-message";
-  node.style.animationDuration = `${duration}s`;
-  node.textContent = `✦ ${message}`;
-  return node;
-}
-
 function setDriftBottleMessages(track, messages) {
   if (!track) return;
-  const items = Array.from(new Set((messages || []).map((message) => String(message || "").trim()).filter(Boolean)));
-  if (track.__driftBottleTimer) window.clearInterval(track.__driftBottleTimer);
-  if (!items.length) {
-    track.replaceChildren(makeDriftBottle("审核通过的同路人留言会在这里漂来。", 18));
-    return;
-  }
-  let index = Math.floor(Date.now() / 86400000) % items.length;
-  const cycle = () => {
-    track.replaceChildren(makeDriftBottle(items[index], 15));
-    index = (index + 1) % items.length;
-  };
-  cycle();
-  track.__driftBottleTimer = window.setInterval(cycle, 15000);
+  const items = Array.from(new Set((messages || []).map(value => String(value || '').trim()).filter(Boolean)));
+  if (track.__driftBottleTimer) clearInterval(track.__driftBottleTimer);
+  track.replaceChildren();
+  const quote=document.createElement('blockquote');quote.className='drift-reader-quote';
+  const controls=document.createElement('div');controls.className='drift-reader-controls';
+  const previous=document.createElement('button');previous.type='button';previous.textContent='←';previous.setAttribute('aria-label','上一条留言');
+  const next=document.createElement('button');next.type='button';next.textContent='→';next.setAttribute('aria-label','下一条留言');
+  const count=document.createElement('span');count.className='drift-reader-count';
+  const pause=document.createElement('button');pause.type='button';pause.className='drift-reader-pause';
+  controls.append(count,pause,previous,next);track.append(quote,controls);
+  let index=0,hover=false,paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const render=()=>{quote.textContent=items[index] || '这里等着你的第一封留言。';count.textContent=items.length ? (index+1)+' / '+items.length+' 封来信' : '等待来信';previous.disabled=next.disabled=items.length<2;pause.hidden=items.length<2;pause.textContent=paused?'继续轮播':'暂停轮播';pause.setAttribute('aria-pressed',String(paused));};
+  const move=step=>{index=(index+step+items.length)%items.length;render();};
+  const schedule=()=>{clearInterval(track.__driftBottleTimer);if(items.length>1)track.__driftBottleTimer=setInterval(()=>{if(!paused&&!hover&&!track.contains(document.activeElement)&&!document.hidden)move(1)},6000);};
+  previous.addEventListener('click',()=>{move(-1);schedule()});next.addEventListener('click',()=>{move(1);schedule()});
+  pause.addEventListener('click',()=>{paused=!paused;render();schedule()});
+  track.onmouseenter=()=>{hover=true};track.onmouseleave=()=>{hover=false};render();schedule();
 }
 
 async function loadApprovedDriftBottles(track) {
@@ -2358,7 +2356,7 @@ function bindShoreLetter() {
   document.querySelector("#shoreLetterAccept")?.addEventListener("click", close);
   modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
   document.addEventListener("study-resource:shore-letter", (event) => { latestNotice = event.detail || SHORE_LETTER_DEFAULT; });
-  const letterEntry = document.createElement("button"); letterEntry.type = "button"; letterEntry.className = "exam-letter-entry"; letterEntry.textContent = "上岸信笺"; letterEntry.addEventListener("click", () => show(true)); (document.querySelector(".hero-actions") || document.body).append(letterEntry);
+  const letterEntry = document.createElement("button"); letterEntry.type = "button"; letterEntry.className = "exam-letter-entry"; letterEntry.textContent = "读一封上岸信笺 →"; letterEntry.addEventListener("click", () => show(true)); (document.querySelector(".daily-learning-sign") || document.querySelector("#studyCompanion") || document.body).append(letterEntry);
 }
 
 function getBeijingSquirrelGreeting() {
@@ -2396,6 +2394,7 @@ function bindResourceSquirrel() {
   const trailTitle = document.querySelector("#resourceSquirrelTrailTitle");
   const trailToday = document.querySelector("#resourceSquirrelTrailToday");
   if (!stage || !toggle || !panel) return;
+  document.body.append(panel);
 
   let motionTimer = 0;
   let squirrelOffsetX = 0;
@@ -2524,16 +2523,16 @@ function bindResourceSquirrel() {
     if (panel.hidden) return;
     const squirrel = toggle.getBoundingClientRect();
     const bubble = panel.getBoundingClientRect();
-    const gap = 12;
-    const edge = 12;
-    const roomOnRight = window.innerWidth - squirrel.right - gap;
-    const roomOnLeft = squirrel.left - gap;
-    const side = roomOnRight >= bubble.width || roomOnRight >= roomOnLeft ? "right" : "left";
-    const proposedLeft = side === "right" ? squirrel.right + gap : squirrel.left - bubble.width - gap;
-    const left = Math.max(edge, Math.min(proposedLeft, window.innerWidth - bubble.width - edge));
-    const proposedTop = squirrel.top + Math.min(46, Math.max(18, squirrel.height * .14));
-    const top = Math.max(edge, Math.min(proposedTop, window.innerHeight - bubble.height - edge));
-    panel.dataset.squirrelPanelSide = side;
+    const gap = 16, edge = 16;
+    const roomOnRight = window.innerWidth - squirrel.right - gap - edge;
+    const roomOnLeft = squirrel.left - gap - edge;
+    let side, proposedLeft, proposedTop;
+    if(roomOnRight >= bubble.width){side='right';proposedLeft=squirrel.right+gap;proposedTop=squirrel.top+24;}
+    else if(roomOnLeft >= bubble.width){side='left';proposedLeft=squirrel.left-bubble.width-gap;proposedTop=squirrel.top+24;}
+    else {side='above';proposedLeft=squirrel.left+(squirrel.width-bubble.width)/2;proposedTop=squirrel.top-bubble.height-gap;}
+    const left=Math.max(edge,Math.min(proposedLeft,window.innerWidth-bubble.width-edge));
+    const top=Math.max(edge,Math.min(proposedTop,window.innerHeight-bubble.height-edge));
+    panel.dataset.squirrelPanelSide=side;
     panel.style.left = `${Math.round(left)}px`;
     panel.style.top = `${Math.round(top)}px`;
   };
@@ -2573,7 +2572,7 @@ function bindResourceSquirrel() {
     }
   };
   toggle.addEventListener("pointerdown", (event) => {
-    if (stage.dataset.studyState) return;
+    if (stage.dataset.studyState || stage.classList.contains("squirrel-study-nook")) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     window.clearTimeout(squirrelWalkStopTimer);
     wakeSquirrel();
@@ -2674,3 +2673,4 @@ scheduleNonCriticalTask(loadShoreLetter, 700);
 
 // Initialize after all search state is ready.
 refreshSearchDiscovery();
+
