@@ -23695,7 +23695,42 @@
       "manual": false,
       "revision": 1,
       "updatedAt": "2026-12-02T13:17:15.630Z"
+    },
+    "d985ad5799c92c9bd4c9c333999d57c2189a2653f1efc3d1eb1eb6a31cc2d71a": {
+      "category": "civil",
+      "group": "真题·模考复盘",
+      "manual": true,
+      "revision": 1,
+      "updatedAt": "2026-12-06T14:44:22.118Z"
+    },
+    "63874a521ac65514aedccd6bfe5c76d075892100660e5f812ff08e24a01252a4": {
+      "category": "civil",
+      "group": "真题·模考复盘",
+      "manual": true,
+      "revision": 1,
+      "updatedAt": "2026-12-06T14:44:26.805Z"
+    },
+    "325ac24dbfa92e183575270168919d62a15c6e813d393f9967ae75007bcf2eb1": {
+      "category": "civil",
+      "group": "综合资料",
+      "manual": true,
+      "revision": 1,
+      "updatedAt": "2026-12-07T08:02:46.213Z"
+    },
+    "043bd771adc4a735312d816cd6be9f03d7f542fdd823e2890cf424f6b4f0c8ef": {
+      "category": "teacher",
+      "group": "教招",
+      "manual": true,
+      "revision": 1,
+      "updatedAt": "2026-12-07T08:09:45.360Z"
+    },
+    "da92580416fafa83c06c8a046781d47ac2f530e6bc931b52aff6627ff991a6a6": {
+      "category": "teacher",
+      "group": "教招",
+      "manual": true,
+      "revision": 1,
+      "updatedAt": "2026-12-07T08:09:49.096Z"
     }
   },
-  "updatedAt": "2026-11-30T15:32:42.163Z"
+  "updatedAt": "2026-12-07T08:09:49.096Z"
 }
