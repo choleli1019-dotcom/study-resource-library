@@ -1946,6 +1946,17 @@ function renderSiteNotice(notice) {
   copy.innerHTML = `<span>${labels[tone]}</span><strong>${title}</strong><span class="notice-reading-actions"><button type="button" class="notice-read-full" aria-label="查看完整公告">查看 ↗</button></span>`;
 }
 
+function formatSiteNoticeBody(message) {
+  const body = panSearchEscapeHtml(message || "").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+  // Only pair the supplied QR with its exact invitation at the end of the first paragraph.
+  const invite = "https://pan.quark.cn/g/272115d213";
+  const first = body.split(/\r?\n\r?\n/, 1)[0];
+  if (!first.endsWith("\n" + invite)) return body;
+  const details = first.slice(0, -invite.length).trimEnd();
+  const qr = "assets/quark-group-2.png";
+  return `<section class="notice-group"><div>${details}<a class="notice-group-join" href="${invite}" target="_blank" rel="noopener noreferrer">打开夸克加群 ↗</a></div><a class="notice-group-qr" href="${qr}" target="_blank" rel="noopener" aria-label="查看夸克网盘 2 群二维码原图"><img src="${qr}" width="451" height="514" alt="扫码加入夸克网盘 2 群"></a></section>${body.slice(first.length).trimStart()}`;
+}
+
 // Delegation keeps the reader available after notice refreshes.
 document.addEventListener("click", (event) => {
   const trigger = event.target.closest(".notice-read-full");
@@ -1961,9 +1972,10 @@ document.addEventListener("click", (event) => {
   }
   const notice = window.__studyResourceSiteNotice || {};
   const title = panSearchEscapeHtml(notice.title || "网站公告");
-  const body = panSearchEscapeHtml(notice.message || "").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+  const body = formatSiteNoticeBody(notice.message);
   dialog.innerHTML = `<span aria-hidden="true" class="notice-frame-corner notice-frame-tr"></span><span aria-hidden="true" class="notice-frame-corner notice-frame-br"></span><span aria-hidden="true" class="notice-frame-corner notice-frame-bl"></span><header><h2 id="siteNoticeDialogTitle">${title}</h2><form method="dialog"><button aria-label="关闭公告" autofocus>关闭 ✕</button></form></header><div class="notice-reader-body">${body}</div>`;
   dialog.showModal();
+  dialog.scrollTop = 0;
 });
 
 function updateNoticeScrollHint() {
